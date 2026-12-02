@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Search, Car, Calendar, Edit3, X, Eye, HeartPulse, Phone, MapPin, Camera } from 'lucide-react';
 import { apiRequest } from '../lib/api.js';
+import { compressImage } from '../lib/image.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
@@ -62,28 +63,14 @@ export default function DirectoryPage() {
     }
   };
 
-  const handleAdminCarImage = (e) => {
+  const handleAdminCarImage = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      const img = new Image();
-      img.onload = () => {
-        const maxWidth = 900;
-        const scale = Math.min(1, maxWidth / img.width);
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.round(img.width * scale);
-        canvas.height = Math.round(img.height * scale);
-        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-        const compressed = canvas.toDataURL('image/jpeg', 0.8);
-        setEditModal((prev) => ({
-          ...prev,
-          vehicle: { ...prev.vehicle, image: compressed },
-        }));
-      };
-      img.src = ev.target.result;
-    };
-    reader.readAsDataURL(file);
+    const compressed = await compressImage(file, 900);
+    setEditModal((prev) => ({
+      ...prev,
+      vehicle: { ...prev.vehicle, image: compressed },
+    }));
   };
 
   const handleSaveEdit = (e) => {
@@ -476,6 +463,26 @@ export default function DirectoryPage() {
               </div>
               <div>
                 <label className="block text-[11px] font-semibold text-slate-400 uppercase mb-1">
+                  Year Model
+                </label>
+                <input
+                  type="number"
+                  min={2012}
+                  max={2030}
+                  required
+                  placeholder="2024"
+                  value={editModal.vehicle?.year || ''}
+                  onChange={(e) =>
+                    setEditModal({
+                      ...editModal,
+                      vehicle: { ...editModal.vehicle, year: e.target.value },
+                    })
+                  }
+                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-400 uppercase mb-1">
                   Car Color
                 </label>
                 <input
@@ -508,7 +515,7 @@ export default function DirectoryPage() {
                   className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white uppercase"
                 />
               </div>
-              <div>
+              <div className="sm:col-span-2">
                 <label className="block text-[11px] font-semibold text-slate-400 uppercase mb-1">
                   Location
                 </label>

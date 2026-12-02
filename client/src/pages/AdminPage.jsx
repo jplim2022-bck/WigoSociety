@@ -11,9 +11,12 @@ import {
   CheckCircle2,
   Download,
   Clock,
+  Car,
+  Camera,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { apiRequest } from '../lib/api.js';
+import { compressImage } from '../lib/image.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
@@ -34,6 +37,16 @@ export default function AdminPage() {
   const showToast = (msg) => {
     setToast(msg);
     setTimeout(() => setToast(''), 4000);
+  };
+
+  const handleMemberCarImage = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const compressed = await compressImage(file, 900);
+    setMemberModal((prev) => ({
+      ...prev,
+      vehicle: { ...prev.vehicle, image: compressed },
+    }));
   };
 
   const loadMembers = async (q = '', st = statusFilter) => {
@@ -362,6 +375,7 @@ export default function AdminPage() {
                     homeAddress: '',
                     status: 'ACTIVE',
                     stickerIssued: true,
+                    isOg: false,
                     vehicle: {
                       make: 'Toyota',
                       model: 'Wigo',
@@ -370,6 +384,7 @@ export default function AdminPage() {
                       color: 'Red Mica Metallic',
                       plateNumber: '',
                       chapter: 'Metro Manila',
+                      image: '',
                     },
                   })
                 }
@@ -779,6 +794,43 @@ export default function AdminPage() {
               </div>
               <div>
                 <label className="block text-[11px] font-semibold text-slate-400 uppercase mb-1">
+                  Year Model
+                </label>
+                <input
+                  type="number"
+                  min={2012}
+                  max={2030}
+                  required
+                  placeholder="2024"
+                  value={memberModal.vehicle?.year || ''}
+                  onChange={(e) =>
+                    setMemberModal({
+                      ...memberModal,
+                      vehicle: { ...memberModal.vehicle, year: e.target.value },
+                    })
+                  }
+                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-400 uppercase mb-1">
+                  Car Color
+                </label>
+                <input
+                  type="text"
+                  placeholder="Color"
+                  value={memberModal.vehicle?.color || ''}
+                  onChange={(e) =>
+                    setMemberModal({
+                      ...memberModal,
+                      vehicle: { ...memberModal.vehicle, color: e.target.value },
+                    })
+                  }
+                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-400 uppercase mb-1">
                   Plate Number
                 </label>
                 <input
@@ -794,7 +846,35 @@ export default function AdminPage() {
                   className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white uppercase"
                 />
               </div>
+              <div className="sm:col-span-2">
+                <label className="block text-[11px] font-semibold text-slate-400 uppercase mb-1">
+                  Location
+                </label>
+                <input
+                  type="text"
+                  placeholder="Location (e.g. Cavite, Metro Manila)"
+                  value={memberModal.vehicle?.chapter || ''}
+                  onChange={(e) =>
+                    setMemberModal({
+                      ...memberModal,
+                      vehicle: { ...memberModal.vehicle, chapter: e.target.value },
+                    })
+                  }
+                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white"
+                />
+              </div>
               <label className="sm:col-span-2 flex items-center gap-2 text-xs text-slate-300 pt-1">
+                <input
+                  type="checkbox"
+                  checked={Boolean(memberModal.stickerIssued)}
+                  onChange={(e) =>
+                    setMemberModal({ ...memberModal, stickerIssued: e.target.checked })
+                  }
+                  className="h-4 w-4 rounded border-slate-600 bg-slate-950 text-blue-600"
+                />
+                Official Windshield Sticker Issued
+              </label>
+              <label className="sm:col-span-2 flex items-center gap-2 text-xs text-slate-300">
                 <input
                   type="checkbox"
                   checked={Boolean(memberModal.isOg)}
@@ -803,6 +883,28 @@ export default function AdminPage() {
                 />
                 Mark as OG (- OG)
               </label>
+
+              <div className="sm:col-span-2 flex items-center justify-between rounded-xl border border-slate-800 bg-slate-950 p-3">
+                <div className="flex items-center gap-3">
+                  {memberModal.vehicle?.image ? (
+                    <img
+                      src={memberModal.vehicle.image}
+                      alt="Wigo Preview"
+                      className="h-12 w-20 rounded-lg object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-12 w-20 items-center justify-center rounded-lg bg-slate-900 text-slate-400">
+                      <Car className="h-5 w-5" />
+                    </div>
+                  )}
+                  <span className="text-xs text-slate-300">Member Wigo Photo</span>
+                </div>
+                <label className="inline-flex items-center gap-1.5 rounded-lg border border-blue-500/40 bg-blue-600/15 px-3 py-1.5 text-xs font-semibold text-blue-300 hover:bg-blue-600/25 cursor-pointer">
+                  <Camera className="h-3.5 w-3.5" />
+                  Upload Photo
+                  <input type="file" accept="image/*" onChange={handleMemberCarImage} className="hidden" />
+                </label>
+              </div>
             </div>
             <div className="mt-5 flex justify-end gap-3">
               <button
