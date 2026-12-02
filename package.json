@@ -1,0 +1,17 @@
+{
+  "name": "wigo-society",
+  "version": "1.0.0",
+  "description": "WIGO SOCIETY — Official Car Club Membership & Emergency Information System",
+  "private": true,
+  "scripts": {
+    "dev": "concurrently \"npm run dev --prefix server\" \"npm run dev --prefix client\"",
+    "server": "npm run dev --prefix server",
+    "client": "npm run dev --prefix client",
+    "build": "npm run build --prefix client",
+    "start": "npm start --prefix server"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}
+
