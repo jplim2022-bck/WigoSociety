@@ -181,6 +181,11 @@ export default function DirectoryPage() {
                     <div>
                       <div className="font-display text-base font-bold text-white">
                         {m.fullName}
+                        {m.isPresident && <span className="text-amber-400"> - President</span>}
+                        {m.isVicePresident && (
+                          <span className="text-amber-400"> - Vice President</span>
+                        )}
+                        {m.isOfficer && <span className="text-blue-400"> - OG</span>}
                       </div>
                       <div className="font-display text-sm font-bold text-blue-400">
                         {m.controlNumber}
@@ -241,7 +246,7 @@ export default function DirectoryPage() {
                 </div>
               </div>
 
-              <div className="mt-4 flex items-center justify-between border-t border-slate-800/80 pt-3">
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 pt-3">
                 <span className="text-[11px] text-slate-400">
                   Sticker: {m.stickerIssued ? 'Issued' : 'Pending'}
                 </span>
@@ -384,97 +389,142 @@ export default function DirectoryPage() {
               </button>
             </div>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <input
-                type="text"
-                required
-                placeholder="Full Name"
-                value={editModal.fullName || ''}
-                onChange={(e) => setEditModal({ ...editModal, fullName: e.target.value })}
-                className="rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white"
-              />
-              <input
-                type="email"
-                required
-                placeholder="Email"
-                value={editModal.email || ''}
-                onChange={(e) => setEditModal({ ...editModal, email: e.target.value })}
-                className="rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white"
-              />
-              <input
-                type="text"
-                required
-                placeholder="Phone"
-                value={editModal.phone || ''}
-                onChange={(e) => setEditModal({ ...editModal, phone: e.target.value })}
-                className="rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white"
-              />
-              <select
-                value={editModal.status || 'ACTIVE'}
-                onChange={(e) => setEditModal({ ...editModal, status: e.target.value })}
-                className="rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white"
-              >
-                <option value="ACTIVE">ACTIVE</option>
-                <option value="PENDING">PENDING</option>
-                <option value="INACTIVE">INACTIVE</option>
-                <option value="DEACTIVATED">DEACTIVATED</option>
-              </select>
-              <input
-                type="text"
-                required
-                placeholder="Home Address"
-                value={editModal.homeAddress || ''}
-                onChange={(e) => setEditModal({ ...editModal, homeAddress: e.target.value })}
-                className="sm:col-span-2 rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white"
-              />
-              <input
-                type="text"
-                required
-                placeholder="Wigo Variant"
-                value={editModal.vehicle?.variant || ''}
-                onChange={(e) =>
-                  setEditModal({
-                    ...editModal,
-                    vehicle: { ...editModal.vehicle, variant: e.target.value },
-                  })
-                }
-                className="rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white"
-              />
-              <input
-                type="text"
-                placeholder="Color"
-                value={editModal.vehicle?.color || ''}
-                onChange={(e) =>
-                  setEditModal({
-                    ...editModal,
-                    vehicle: { ...editModal.vehicle, color: e.target.value },
-                  })
-                }
-                className="rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white"
-              />
-              <input
-                type="text"
-                placeholder="Plate Number"
-                value={editModal.vehicle?.plateNumber || ''}
-                onChange={(e) =>
-                  setEditModal({
-                    ...editModal,
-                    vehicle: { ...editModal.vehicle, plateNumber: e.target.value },
-                  })
-                }
-                className="rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white uppercase"
-              />
-              <input
-                type="text"
-                placeholder="Location (e.g. Cavite, Metro Manila)"
-                value={editModal.vehicle?.chapter || ''}
-                onChange={(e) =>
-                  setEditModal({
-                    ...editModal,
-                    vehicle: { ...editModal.vehicle, chapter: e.target.value },
-                  })
-                }
-                className="rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white"
-              />
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-400 uppercase mb-1">
+                  Full Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Full Name"
+                  value={editModal.fullName || ''}
+                  onChange={(e) => setEditModal({ ...editModal, fullName: e.target.value })}
+                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-400 uppercase mb-1">
+                  Email Address
+                </label>
+                <input
+                  type="email"
+                  required
+                  placeholder="Email"
+                  value={editModal.email || ''}
+                  onChange={(e) => setEditModal({ ...editModal, email: e.target.value })}
+                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-400 uppercase mb-1">
+                  Mobile Number
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Phone"
+                  value={editModal.phone || ''}
+                  onChange={(e) => setEditModal({ ...editModal, phone: e.target.value })}
+                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-400 uppercase mb-1">
+                  Membership Status
+                </label>
+                <select
+                  value={editModal.status || 'ACTIVE'}
+                  onChange={(e) => setEditModal({ ...editModal, status: e.target.value })}
+                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white"
+                >
+                  <option value="ACTIVE">ACTIVE</option>
+                  <option value="PENDING">PENDING</option>
+                  <option value="INACTIVE">INACTIVE</option>
+                  <option value="DEACTIVATED">DEACTIVATED</option>
+                </select>
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-[11px] font-semibold text-slate-400 uppercase mb-1">
+                  Address / City
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Home Address"
+                  value={editModal.homeAddress || ''}
+                  onChange={(e) => setEditModal({ ...editModal, homeAddress: e.target.value })}
+                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-400 uppercase mb-1">
+                  Wigo Variant / Trim
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Wigo Variant"
+                  value={editModal.vehicle?.variant || ''}
+                  onChange={(e) =>
+                    setEditModal({
+                      ...editModal,
+                      vehicle: { ...editModal.vehicle, variant: e.target.value },
+                    })
+                  }
+                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-400 uppercase mb-1">
+                  Car Color
+                </label>
+                <input
+                  type="text"
+                  placeholder="Color"
+                  value={editModal.vehicle?.color || ''}
+                  onChange={(e) =>
+                    setEditModal({
+                      ...editModal,
+                      vehicle: { ...editModal.vehicle, color: e.target.value },
+                    })
+                  }
+                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-400 uppercase mb-1">
+                  Plate Number
+                </label>
+                <input
+                  type="text"
+                  placeholder="Plate Number"
+                  value={editModal.vehicle?.plateNumber || ''}
+                  onChange={(e) =>
+                    setEditModal({
+                      ...editModal,
+                      vehicle: { ...editModal.vehicle, plateNumber: e.target.value },
+                    })
+                  }
+                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white uppercase"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-400 uppercase mb-1">
+                  Location
+                </label>
+                <input
+                  type="text"
+                  placeholder="Location (e.g. Cavite, Metro Manila)"
+                  value={editModal.vehicle?.chapter || ''}
+                  onChange={(e) =>
+                    setEditModal({
+                      ...editModal,
+                      vehicle: { ...editModal.vehicle, chapter: e.target.value },
+                    })
+                  }
+                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white"
+                />
+              </div>
               <label className="sm:col-span-2 flex items-center gap-2 text-xs text-slate-300 pt-1">
                 <input
                   type="checkbox"
@@ -485,6 +535,15 @@ export default function DirectoryPage() {
                   className="h-4 w-4 rounded border-slate-600 bg-slate-950 text-blue-600"
                 />
                 Official Windshield Sticker Issued
+              </label>
+              <label className="sm:col-span-2 flex items-center gap-2 text-xs text-slate-300">
+                <input
+                  type="checkbox"
+                  checked={Boolean(editModal.isOg)}
+                  onChange={(e) => setEditModal({ ...editModal, isOg: e.target.checked })}
+                  className="h-4 w-4 rounded border-slate-600 bg-slate-950 text-blue-600"
+                />
+                Mark as OG (- OG)
               </label>
 
               <div className="sm:col-span-2 flex items-center justify-between rounded-xl border border-slate-800 bg-slate-950 p-3">

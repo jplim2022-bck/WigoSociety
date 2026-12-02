@@ -28,11 +28,22 @@ export async function requireAuth(req, res, next) {
       if (error || !admin || !admin.is_active) {
         return res.status(401).json({ message: 'Admin account is inactive or not found' });
       }
+      let resolvedName = admin.full_name;
+      if (admin.linked_control_number) {
+        const { data: linkedMember } = await supabase
+          .from('members')
+          .select('full_name')
+          .eq('control_number', admin.linked_control_number)
+          .maybeSingle();
+        if (linkedMember?.full_name) {
+          resolvedName = linkedMember.full_name;
+        }
+      }
       req.user = {
         id: admin.id,
         userType: 'ADMIN',
         role: admin.role,
-        fullName: admin.full_name,
+        fullName: resolvedName,
         email: admin.email,
         title: admin.title,
         linkedControlNumber: admin.linked_control_number,

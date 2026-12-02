@@ -18,6 +18,7 @@ export function mapMemberRow(row, { includePrivate = true } = {}) {
     },
     status: row.status,
     stickerIssued: row.sticker_issued,
+    isOg: Boolean(row.is_og),
     dateRegistered: row.date_registered,
     createdAt: row.created_at,
   };

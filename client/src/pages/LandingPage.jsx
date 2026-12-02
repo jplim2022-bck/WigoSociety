@@ -28,58 +28,61 @@ export default function LandingPage() {
     <div className="animate-fade-up">
       {/* Hero Section */}
       <section className="relative overflow-hidden border-b border-slate-800/80 bg-black">
-        <div
-          className="absolute inset-0 bg-contain bg-center bg-no-repeat opacity-50"
-          style={{
-            backgroundImage: "url('/wigo-hero-bg.jpg')",
-          }}
-        />
+        <div className="relative mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
+          <div className="grid items-center gap-10 lg:grid-cols-12">
+            <div className="lg:col-span-6">
+              <div className="inline-flex items-center gap-2 rounded-full border border-blue-500/30 bg-blue-600/10 px-3.5 py-1 text-xs font-semibold tracking-wider text-blue-400 uppercase">
+                <span className="h-1.5 w-1.5 rounded-full bg-blue-500" />
+                Official Toyota Wigo Owners Community
+              </div>
 
-        <div className="relative mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8 lg:py-28">
-          <div className="max-w-2xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-blue-500/30 bg-blue-600/10 px-3.5 py-1 text-xs font-semibold tracking-wider text-blue-400 uppercase">
-              <span className="h-1.5 w-1.5 rounded-full bg-blue-500" />
-              Official Toyota Wigo Owners Community
-            </div>
+              <h1 className="mt-5 font-display text-4xl font-bold tracking-tight text-white sm:text-5xl lg:text-6xl">
+                Built for Wigo Owners. <br />
+                <span className="text-blue-500">Connected by Passion.</span>
+              </h1>
 
-            <h1 className="mt-5 font-display text-4xl font-bold tracking-tight text-white sm:text-5xl lg:text-6xl">
-              Built for Wigo Owners. <br />
-              <span className="text-blue-500">Connected by Passion.</span>
-            </h1>
+              <p className="mt-5 max-w-2xl text-base leading-relaxed text-slate-300 sm:text-lg">
+                Welcome to <strong className="text-white">WIGO SOCIETY</strong>, a community where
+                Toyota Wigo owners come together. Enjoy easy access to your digital member ID,
+                personalized membership information, and essential details that help keep our
+                community connected and organized.
+              </p>
 
-            <p className="mt-5 max-w-2xl text-base leading-relaxed text-slate-300 sm:text-lg">
-              Welcome to <strong className="text-white">WIGO SOCIETY</strong>, a community where
-              Toyota Wigo owners come together. Enjoy easy access to your digital member ID,
-              personalized membership information, and essential details that help keep our
-              community connected and organized.
-            </p>
-
-            <div className="mt-8 flex flex-wrap items-center gap-4">
-              {user ? (
-                <Link
-                  to="/dashboard"
-                  className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-blue-950/50 transition hover:bg-blue-500"
-                >
-                  Open Member Portal
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-              ) : (
-                <>
+              <div className="mt-8 flex flex-wrap items-center gap-4">
+                {user ? (
                   <Link
-                    to="/register"
+                    to="/dashboard"
                     className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-blue-950/50 transition hover:bg-blue-500"
                   >
-                    Join WIGO SOCIETY
+                    Open Member Portal
                     <ArrowRight className="h-4 w-4" />
                   </Link>
-                  <Link
-                    to="/login"
-                    className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900/80 px-6 py-3.5 text-sm font-semibold text-white transition hover:border-slate-400 hover:bg-slate-800"
-                  >
-                    Member Portal Login
-                  </Link>
-                </>
-              )}
+                ) : (
+                  <>
+                    <Link
+                      to="/register"
+                      className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-blue-950/50 transition hover:bg-blue-500"
+                    >
+                      Join WIGO SOCIETY
+                      <ArrowRight className="h-4 w-4" />
+                    </Link>
+                    <Link
+                      to="/login"
+                      className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900/80 px-6 py-3.5 text-sm font-semibold text-white transition hover:border-slate-400 hover:bg-slate-800"
+                    >
+                      Member Portal Login
+                    </Link>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="lg:col-span-6">
+              <img
+                src="/wigo-hero-bg.jpg"
+                alt="WIGO SOCIETY Toyota Wigo Lineup"
+                className="w-full rounded-2xl object-contain"
+              />
             </div>
           </div>
         </div>
@@ -87,7 +90,7 @@ export default function LandingPage() {
 
       {/* Live Stats Strip */}
       <section className="border-b border-slate-800/80 bg-slate-950/60">
-        <div className="mx-auto grid max-w-7xl grid-cols-2 gap-6 px-4 py-8 sm:px-6 lg:grid-cols-4 lg:px-8">
+        <div className="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-4 py-8 sm:grid-cols-3 sm:px-6 lg:px-8">
           <div>
             <div className="text-xs font-medium text-slate-400 uppercase">Registered Members</div>
             <div className="mt-1 font-display text-3xl font-bold text-white">
@@ -105,10 +108,6 @@ export default function LandingPage() {
             <div className="mt-1 font-display text-3xl font-bold text-blue-500">
               {overview?.stats?.upcomingEventsCount ?? '—'}
             </div>
-          </div>
-          <div>
-            <div className="text-xs font-medium text-slate-400 uppercase">Security Standard</div>
-            <div className="mt-1 font-display text-xl font-bold text-slate-200">RA 10173 DPA</div>
           </div>
         </div>
       </section>

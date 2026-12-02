@@ -1,12 +1,13 @@
-import { useEffect, useState } from 'react';
-import { Calendar, MapPin, Megaphone, Plus, Trash2, Edit3, X, UserCheck } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Calendar, MapPin, Megaphone, Plus, Trash2, Edit3, X, UserCheck, QrCode, Users } from 'lucide-react';
+import { Html5Qrcode } from 'html5-qrcode';
 import { apiRequest } from '../lib/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 
 export default function EventsPage() {
-  const { isAdminOrOfficer } = useAuth();
+  const { user, isAdminOrOfficer } = useAuth();
   const [events, setEvents] = useState([]);
   const [announcements, setAnnouncements] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -19,6 +20,8 @@ export default function EventsPage() {
   const [checkInCode, setCheckInCode] = useState('');
   const [attMessage, setAttMessage] = useState('');
   const [attError, setAttError] = useState('');
+  const [scanning, setScanning] = useState(false);
+  const scannerRef = useRef(null);
   const [confirm, setConfirm] = useState(null);
 
   const loadAll = async () => {
@@ -154,6 +157,70 @@ export default function EventsPage() {
     setAttendees(data.attendees || []);
   };
 
+  const stopQrScanner = async () => {
+    if (scannerRef.current) {
+      try {
+        await scannerRef.current.stop();
+        scannerRef.current.clear();
+      } catch {
+        // Ignore if already stopped
+      }
+      scannerRef.current = null;
+    }
+    setScanning(false);
+  };
+
+  const closeAttendanceModal = async () => {
+    await stopQrScanner();
+    setAttModal(null);
+  };
+
+  const startQrScanner = async () => {
+    setAttError('');
+    setAttMessage('');
+    setScanning(true);
+    setTimeout(async () => {
+      try {
+        const html5Qr = new Html5Qrcode('ws-qr-reader');
+        scannerRef.current = html5Qr;
+        await html5Qr.start(
+          { facingMode: 'environment' },
+          { fps: 10, qrbox: { width: 220, height: 220 } },
+          async (decodedText) => {
+            const match = decodedText.toUpperCase().match(/WS-\d{4,}/);
+            if (!match) return;
+            const cn = match[0];
+            await stopQrScanner();
+            try {
+              const res = await apiRequest(`/api/events/${attModal._id}/attendance`, {
+                method: 'POST',
+                body: { controlNumber: cn },
+              });
+              setAttMessage(res.message);
+              const data = await apiRequest(`/api/events/${attModal._id}/attendance`);
+              setAttendees(data.attendees || []);
+            } catch (err) {
+              setAttError(err.message || `Failed to check in ${cn}`);
+            }
+          },
+          () => {}
+        );
+      } catch {
+        setScanning(false);
+        setAttError('Could not access camera. Please allow camera permission or select from the dropdown.');
+      }
+    }, 100);
+  };
+
+  const handleToggleRsvp = async (ev) => {
+    try {
+      await apiRequest(`/api/events/${ev._id}/rsvp`, { method: 'POST' });
+      loadAll();
+    } catch {
+      // Ignore error
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
@@ -287,6 +354,24 @@ export default function EventsPage() {
                 <div className="flex items-center gap-2">
                   <MapPin className="h-3.5 w-3.5 text-blue-500" />
                   {ev.location}
+                </div>
+                <div className="flex items-center justify-between pt-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs text-slate-400">
+                    <Users className="h-3.5 w-3.5 text-blue-400" />
+                    {ev.rsvpCount || 0} going
+                  </span>
+                  {user && (ev.status === 'UPCOMING' || ev.status === 'ONGOING') && (
+                    <button
+                      onClick={() => handleToggleRsvp(ev)}
+                      className={`rounded-lg px-3 py-1 text-xs font-semibold transition cursor-pointer ${
+                        ev.userGoing
+                          ? 'border border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                          : 'border border-blue-500/40 bg-blue-600/15 text-blue-300 hover:bg-blue-600/25'
+                      }`}
+                    >
+                      {ev.userGoing ? '✓ Going' : "I'm Going"}
+                    </button>
+                  )}
                 </div>
                 {isAdminOrOfficer && (
                   <div className="flex flex-wrap justify-end gap-2 pt-2">
@@ -482,10 +567,32 @@ export default function EventsPage() {
                 <h3 className="font-display text-lg font-bold text-white">Meet Attendance</h3>
                 <p className="text-xs text-slate-400">{attModal.title}</p>
               </div>
-              <button type="button" onClick={() => setAttModal(null)}>
+              <button type="button" onClick={closeAttendanceModal}>
                 <X className="h-5 w-5 text-slate-400" />
               </button>
             </div>
+
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={scanning ? stopQrScanner : startQrScanner}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold cursor-pointer ${
+                  scanning
+                    ? 'border border-red-500/40 bg-red-500/15 text-red-300'
+                    : 'border border-blue-500/40 bg-blue-600/15 text-blue-300 hover:bg-blue-600/25'
+                }`}
+              >
+                <QrCode className="h-4 w-4" />
+                {scanning ? 'Stop Camera Scanner' : 'Scan Member QR (Camera)'}
+              </button>
+            </div>
+
+            {scanning && (
+              <div
+                id="ws-qr-reader"
+                className="mt-3 overflow-hidden rounded-xl border border-slate-700 bg-black"
+              />
+            )}
 
             <form onSubmit={handleCheckIn} className="mt-4 flex flex-col gap-2 sm:flex-row">
               <select

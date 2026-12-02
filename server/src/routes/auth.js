@@ -1,5 +1,8 @@
 import express from 'express';
 import bcrypt from 'bcryptjs';
+import dns from 'node:dns/promises';
+import jwt from 'jsonwebtoken';
+import nodemailer from 'nodemailer';
 import { body } from 'express-validator';
 import { getSupabase } from '../config/supabase.js';
 import { generateNextControlNumber } from '../utils/seed.js';
@@ -50,13 +53,25 @@ router.post(
             role: admin.role,
           });
 
+          let resolvedName = admin.full_name;
+          if (admin.linked_control_number) {
+            const { data: linkedMember } = await supabase
+              .from('members')
+              .select('full_name')
+              .eq('control_number', admin.linked_control_number)
+              .maybeSingle();
+            if (linkedMember?.full_name) {
+              resolvedName = linkedMember.full_name;
+            }
+          }
+
           return res.json({
             token,
             user: {
               id: admin.id,
               userType: 'ADMIN',
               role: admin.role,
-              fullName: admin.full_name,
+              fullName: resolvedName,
               email: admin.email,
               title: admin.title,
               linkedControlNumber: admin.linked_control_number,
@@ -150,6 +165,35 @@ router.post(
         vehicle,
         emergency,
       } = req.body;
+
+      // Verify email domain is not disposable/fake and has valid MX mail servers
+      const domain = (email.split('@')[1] || '').toLowerCase();
+      const blockedDomains = new Set([
+        'example.com',
+        'test.com',
+        'fake.com',
+        'mailinator.com',
+        'tempmail.com',
+        '10minutemail.com',
+        'yopmail.com',
+      ]);
+      if (!domain || blockedDomains.has(domain)) {
+        return res.status(400).json({
+          message: 'Please enter a real, active email address (e.g. Gmail, Yahoo, Outlook).',
+        });
+      }
+      try {
+        const mxRecords = await dns.resolveMx(domain);
+        if (!mxRecords || mxRecords.length === 0) {
+          return res.status(400).json({
+            message: 'Email domain does not have a valid mail server. Please use a real email.',
+          });
+        }
+      } catch {
+        return res.status(400).json({
+          message: 'Email domain could not be verified. Please use a real, active email address.',
+        });
+      }
 
       const resolvedLocation = (cityProvince || vehicle?.chapter || homeAddress || 'Philippines').trim();
 
@@ -253,5 +297,170 @@ router.get('/me', requireAuth, async (req, res) => {
     return res.status(500).json({ message: 'Failed to load profile' });
   }
 });
+
+// POST /api/auth/forgot-password - Send password reset link to member/admin Gmail
+router.post(
+  '/forgot-password',
+  [body('email').isEmail().withMessage('Valid email address is required').normalizeEmail(), handleValidationErrors],
+  async (req, res) => {
+    try {
+      const supabase = getSupabase();
+      const { email } = req.body;
+
+      const [{ data: member }, { data: admin }] = await Promise.all([
+        supabase.from('members').select('id, full_name, email').eq('email', email).maybeSingle(),
+        supabase.from('admins').select('id, full_name, email').eq('email', email).maybeSingle(),
+      ]);
+
+      const account = member || admin;
+      if (!account) {
+        return res.status(404).json({ message: 'No account found with that email address.' });
+      }
+
+      const resetToken = jwt.sign(
+        { email, purpose: 'password_reset' },
+        process.env.JWT_SECRET || 'wigo_society_dev_secret',
+        { expiresIn: '15m' }
+      );
+
+      const clientUrl = (process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/+$/, '');
+      const resetLink = `${clientUrl}/reset-password?token=${encodeURIComponent(resetToken)}`;
+
+      if (process.env.SMTP_USER && process.env.SMTP_PASS) {
+        const transporter = nodemailer.createTransport({
+          host: process.env.SMTP_HOST || 'smtp.gmail.com',
+          port: Number(process.env.SMTP_PORT || 465),
+          secure: Number(process.env.SMTP_PORT || 465) === 465,
+          auth: {
+            user: process.env.SMTP_USER,
+            pass: process.env.SMTP_PASS,
+          },
+        });
+
+        await transporter.sendMail({
+          from: `"WIGO SOCIETY" <${process.env.SMTP_USER}>`,
+          to: email,
+          subject: 'WIGO SOCIETY — Password Reset Request',
+          html: `
+            <div style="font-family: Arial, sans-serif; background: #050811; color: #f1f5f9; padding: 32px; border-radius: 12px;">
+              <h2 style="color: #60a5fa; margin-top: 0;">WIGO SOCIETY Password Reset</h2>
+              <p>Hi <strong>${account.full_name}</strong>,</p>
+              <p>We received a request to reset your WIGO SOCIETY Member Portal password. Click the button below to set a new password (valid for 15 minutes):</p>
+              <p style="margin: 24px 0;">
+                <a href="${resetLink}" style="background: #2563eb; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 8px; font-weight: bold;">Reset Password</a>
+              </p>
+              <p style="font-size: 12px; color: #94a3b8;">If you did not request this, you can safely ignore this email.</p>
+            </div>
+          `,
+        });
+
+        return res.json({
+          message: `Password reset link sent to ${email}. Please check your Gmail inbox or spam folder.`,
+        });
+      }
+
+      console.log(`[Password Reset Link for ${email}]: ${resetLink}`);
+      return res.json({
+        message:
+          'SMTP Gmail credentials are not yet set in server/.env. Reset link was logged to the server console for testing.',
+      });
+    } catch (err) {
+      console.error('[Forgot Password Error]', err);
+      return res.status(500).json({ message: 'Failed to send password reset email' });
+    }
+  }
+);
+
+// POST /api/auth/reset-password
+router.post(
+  '/reset-password',
+  [
+    body('token').notEmpty().withMessage('Reset token is required'),
+    body('newPassword')
+      .isLength({ min: 8 })
+      .withMessage('New password must be at least 8 characters long'),
+    handleValidationErrors,
+  ],
+  async (req, res) => {
+    try {
+      const { token, newPassword } = req.body;
+      const decoded = jwt.verify(token, process.env.JWT_SECRET || 'wigo_society_dev_secret');
+      if (decoded.purpose !== 'password_reset' || !decoded.email) {
+        return res.status(400).json({ message: 'Invalid or expired reset token' });
+      }
+
+      const supabase = getSupabase();
+      const passwordHash = await bcrypt.hash(newPassword, 12);
+
+      await Promise.all([
+        supabase
+          .from('members')
+          .update({ password_hash: passwordHash, updated_at: new Date().toISOString() })
+          .eq('email', decoded.email),
+        supabase
+          .from('admins')
+          .update({ password_hash: passwordHash, updated_at: new Date().toISOString() })
+          .eq('email', decoded.email),
+      ]);
+
+      return res.json({
+        message: 'Password has been reset successfully! You can now sign in with your new password.',
+      });
+    } catch {
+      return res.status(400).json({ message: 'Reset link is invalid or has expired.' });
+    }
+  }
+);
+
+// POST /api/auth/change-password - Logged-in user changes their own password
+router.post(
+  '/change-password',
+  requireAuth,
+  [
+    body('currentPassword').notEmpty().withMessage('Current password is required'),
+    body('newPassword')
+      .isLength({ min: 8 })
+      .withMessage('New password must be at least 8 characters long'),
+    handleValidationErrors,
+  ],
+  async (req, res) => {
+    try {
+      const supabase = getSupabase();
+      const { currentPassword, newPassword } = req.body;
+      const table = req.user.userType === 'ADMIN' ? 'admins' : 'members';
+
+      const { data: account } = await supabase
+        .from(table)
+        .select('id, email, password_hash')
+        .eq('id', req.user.id)
+        .maybeSingle();
+
+      if (!account) {
+        return res.status(404).json({ message: 'Account not found' });
+      }
+
+      const valid = await bcrypt.compare(currentPassword, account.password_hash);
+      if (!valid) {
+        return res.status(401).json({ message: 'Current password is incorrect' });
+      }
+
+      const newHash = await bcrypt.hash(newPassword, 12);
+      await Promise.all([
+        supabase
+          .from('members')
+          .update({ password_hash: newHash, updated_at: new Date().toISOString() })
+          .eq('email', account.email),
+        supabase
+          .from('admins')
+          .update({ password_hash: newHash, updated_at: new Date().toISOString() })
+          .eq('email', account.email),
+      ]);
+
+      return res.json({ message: 'Password updated successfully!' });
+    } catch {
+      return res.status(500).json({ message: 'Failed to change password' });
+    }
+  }
+);
 
 export default router;

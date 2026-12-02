@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { Printer, Save, ShieldCheck, CheckCircle2, Camera, Car } from 'lucide-react';
+import { Printer, Save, ShieldCheck, CheckCircle2, Camera, Car, Download, KeyRound } from 'lucide-react';
 import { apiRequest } from '../lib/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
@@ -16,6 +16,16 @@ export default function DigitalIdPage() {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [confirmSave, setConfirmSave] = useState(false);
+
+  const [pwForm, setPwForm] = useState({
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: '',
+  });
+  const [pwMsg, setPwMsg] = useState('');
+  const [pwErr, setPwErr] = useState('');
+  const [pwSaving, setPwSaving] = useState(false);
+  const [confirmPw, setConfirmPw] = useState(false);
 
   const [form, setForm] = useState({
     phone: '',
@@ -123,6 +133,95 @@ export default function DigitalIdPage() {
     }
   };
 
+  const handleDownloadSticker = () => {
+    if (!member) return;
+    const canvas = document.createElement('canvas');
+    canvas.width = 840;
+    canvas.height = 380;
+    const ctx = canvas.getContext('2d');
+
+    // Black rounded background + blue border
+    ctx.fillStyle = '#050811';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.strokeStyle = '#2563eb';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(16, 16, canvas.width - 32, canvas.height - 32);
+
+    ctx.fillStyle = '#60a5fa';
+    ctx.font = 'bold 20px Inter, sans-serif';
+    ctx.fillText('OFFICIAL MEMBER', 54, 86);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 44px Inter, sans-serif';
+    ctx.fillText('WIGO SOCIETY', 54, 142);
+
+    ctx.fillStyle = '#3b82f6';
+    ctx.font = 'bold 64px Inter, sans-serif';
+    ctx.fillText(member.controlNumber, 54, 232);
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '24px Inter, sans-serif';
+    ctx.fillText(member.fullName, 54, 286);
+    ctx.font = '20px Inter, sans-serif';
+    ctx.fillText(
+      `${member.vehicle?.year || ''} ${member.vehicle?.make || ''} ${member.vehicle?.model || ''} • ${member.vehicle?.plateNumber || ''}`,
+      54,
+      322
+    );
+
+    const finalize = () => {
+      const link = document.createElement('a');
+      link.download = `WIGO-SOCIETY-${member.controlNumber}-Sticker.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    };
+
+    const qrSource = member.qrDataUrl;
+    if (qrSource) {
+      const qrImg = new Image();
+      qrImg.onload = () => {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(560, 65, 226, 226);
+        ctx.drawImage(qrImg, 570, 75, 206, 206);
+        finalize();
+      };
+      qrImg.src = qrSource;
+    } else {
+      finalize();
+    }
+  };
+
+  const handleChangePassword = (e) => {
+    e.preventDefault();
+    setPwMsg('');
+    setPwErr('');
+    if (pwForm.newPassword !== pwForm.confirmPassword) {
+      setPwErr('New passwords do not match.');
+      return;
+    }
+    setConfirmPw(true);
+  };
+
+  const executeChangePassword = async () => {
+    setConfirmPw(false);
+    setPwSaving(true);
+    try {
+      const res = await apiRequest('/api/auth/change-password', {
+        method: 'POST',
+        body: {
+          currentPassword: pwForm.currentPassword,
+          newPassword: pwForm.newPassword,
+        },
+      });
+      setPwMsg(res.message);
+      setPwForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+    } catch (err) {
+      setPwErr(err.message || 'Failed to update password');
+    } finally {
+      setPwSaving(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
@@ -157,13 +256,22 @@ export default function DigitalIdPage() {
             Digital Member ID & Sticker Badge
           </h1>
         </div>
-        <button
-          onClick={() => window.print()}
-          className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:border-blue-500/50 cursor-pointer"
-        >
-          <Printer className="h-4 w-4" />
-          Print ID / Sticker
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={handleDownloadSticker}
+            className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-500 cursor-pointer"
+          >
+            <Download className="h-4 w-4" />
+            Download Sticker PNG
+          </button>
+          <button
+            onClick={() => window.print()}
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:border-blue-500/50 cursor-pointer"
+          >
+            <Printer className="h-4 w-4" />
+            Print ID / Sticker
+          </button>
+        </div>
       </div>
 
       {/* Cards Row */}
@@ -245,7 +353,7 @@ export default function DigitalIdPage() {
             </p>
           </div>
 
-          <div className="my-6 mx-auto flex w-full max-w-sm items-center justify-between gap-4 rounded-2xl border-2 border-blue-600 bg-black p-5 shadow-xl">
+          <div className="my-6 mx-auto flex w-full max-w-sm flex-col items-center justify-between gap-4 rounded-2xl border-2 border-blue-600 bg-black p-5 shadow-xl sm:flex-row">
             <div>
               <div className="text-[10px] font-bold tracking-[0.25em] text-blue-500 uppercase">
                 Official Member
@@ -450,12 +558,90 @@ export default function DigitalIdPage() {
         </form>
       )}
 
+      {/* Change Password Form */}
+      <form
+        onSubmit={handleChangePassword}
+        className="no-print mt-8 rounded-2xl border border-slate-800 bg-slate-900/60 p-6 sm:p-8"
+      >
+        <div className="flex items-center gap-2">
+          <KeyRound className="h-5 w-5 text-blue-400" />
+          <h2 className="font-display text-xl font-bold text-white">Change Password</h2>
+        </div>
+        <p className="mt-1 text-xs text-slate-400">
+          Update your login password anytime.
+        </p>
+
+        {pwMsg && (
+          <div className="mt-4 flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300">
+            <CheckCircle2 className="h-4 w-4" />
+            {pwMsg}
+          </div>
+        )}
+        {pwErr && (
+          <div className="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+            {pwErr}
+          </div>
+        )}
+
+        <div className="mt-5 grid gap-4 sm:grid-cols-3">
+          <div>
+            <label className="text-xs font-medium text-slate-300">Current Password</label>
+            <input
+              type="password"
+              required
+              value={pwForm.currentPassword}
+              onChange={(e) => setPwForm({ ...pwForm, currentPassword: e.target.value })}
+              className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-blue-500 focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="text-xs font-medium text-slate-300">New Password (min 8 chars)</label>
+            <input
+              type="password"
+              required
+              minLength={8}
+              value={pwForm.newPassword}
+              onChange={(e) => setPwForm({ ...pwForm, newPassword: e.target.value })}
+              className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-blue-500 focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="text-xs font-medium text-slate-300">Confirm New Password</label>
+            <input
+              type="password"
+              required
+              minLength={8}
+              value={pwForm.confirmPassword}
+              onChange={(e) => setPwForm({ ...pwForm, confirmPassword: e.target.value })}
+              className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-blue-500 focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <button
+          type="submit"
+          disabled={pwSaving}
+          className="mt-5 inline-flex items-center gap-2 rounded-xl border border-blue-500/40 bg-blue-600/20 px-5 py-2.5 text-sm font-semibold text-blue-300 hover:bg-blue-600/30 disabled:opacity-60 cursor-pointer"
+        >
+          <KeyRound className="h-4 w-4" />
+          {pwSaving ? 'Updating...' : 'Update Password'}
+        </button>
+      </form>
+
       <ConfirmDialog
         open={confirmSave}
         title="Save Changes?"
         message="Do you want to save the changes to your profile and emergency information?"
         onConfirm={executeSaveProfile}
         onCancel={() => setConfirmSave(false)}
+      />
+
+      <ConfirmDialog
+        open={confirmPw}
+        title="Change Password?"
+        message="Do you want to update your account password?"
+        onConfirm={executeChangePassword}
+        onCancel={() => setConfirmPw(false)}
       />
     </div>
   );

@@ -36,8 +36,29 @@ router.get('/members', async (req, res) => {
     const { data, error } = await query;
     if (error) throw new Error(error.message);
 
+    const { data: adminRows } = await supabase
+      .from('admins')
+      .select('linked_control_number, role, title')
+      .eq('is_active', true);
+    const roleByControl = {};
+    for (const a of adminRows || []) {
+      if (a.linked_control_number)
+        roleByControl[a.linked_control_number] = { role: a.role, title: a.title || '' };
+    }
+
     return res.json({
-      members: (data || []).map((row) => mapMemberRow(row, { includePrivate: true })),
+      members: (data || []).map((row) => {
+        const info = roleByControl[row.control_number];
+        const titleLower = (info?.title || '').toLowerCase();
+        const isVP = titleLower.includes('vice president');
+        const isPres = info?.role === 'SUPER_ADMIN' && titleLower.includes('president') && !isVP;
+        return {
+          ...mapMemberRow(row, { includePrivate: true }),
+          isOfficer: Boolean(row.is_og) || info?.role === 'OFFICER' || titleLower === 'og',
+          isPresident: isPres,
+          isVicePresident: Boolean(isVP),
+        };
+      }),
     });
   } catch {
     return res.status(500).json({ message: 'Failed to load members' });
@@ -162,6 +183,7 @@ router.put('/members/:id', async (req, res) => {
     if (profilePicture !== undefined) updates.profile_picture = profilePicture;
     if (status !== undefined) updates.status = status;
     if (stickerIssued !== undefined) updates.sticker_issued = Boolean(stickerIssued);
+    if (req.body.isOg !== undefined) updates.is_og = Boolean(req.body.isOg);
     if (vehicle) {
       if (vehicle.make !== undefined) updates.vehicle_make = vehicle.make;
       if (vehicle.model !== undefined) updates.vehicle_model = vehicle.model;
@@ -182,6 +204,14 @@ router.put('/members/:id', async (req, res) => {
       .single();
 
     if (error) throw new Error(error.message);
+
+    // Keep linked Admin/Officer account name in sync with Member record
+    if (fullName !== undefined && updated.control_number) {
+      await supabase
+        .from('admins')
+        .update({ full_name: updated.full_name, updated_at: new Date().toISOString() })
+        .eq('linked_control_number', updated.control_number);
+    }
 
     return res.json({
       message: 'Member updated successfully',
@@ -244,6 +274,59 @@ router.patch('/members/:id/approve', async (req, res) => {
   }
 });
 
+// POST /api/admin/members/:id/make-officer - Promote an active member to Club Officer (SUPER_ADMIN only)
+router.post('/members/:id/make-officer', requireRoles('SUPER_ADMIN'), async (req, res) => {
+  try {
+    const supabase = getSupabase();
+    const { data: member } = await supabase
+      .from('members')
+      .select('*')
+      .eq('id', req.params.id)
+      .maybeSingle();
+
+    if (!member) {
+      return res.status(404).json({ message: 'Member not found' });
+    }
+
+    const { data: existingAdmin } = await supabase
+      .from('admins')
+      .select('*')
+      .or(`email.eq.${member.email},linked_control_number.eq.${member.control_number}`)
+      .maybeSingle();
+
+    if (existingAdmin) {
+      await supabase
+        .from('admins')
+        .update({
+          full_name: member.full_name,
+          role: 'OFFICER',
+          is_active: true,
+          linked_control_number: member.control_number,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', existingAdmin.id);
+    } else {
+      const { error: insertErr } = await supabase.from('admins').insert({
+        full_name: member.full_name,
+        email: member.email,
+        password_hash: member.password_hash,
+        role: 'OFFICER',
+        title: 'Club Officer',
+        linked_control_number: member.control_number,
+        is_active: true,
+      });
+      if (insertErr) throw new Error(insertErr.message);
+    }
+
+    return res.json({
+      message: `${member.full_name} (${member.control_number}) is now a Club Officer!`,
+    });
+  } catch (err) {
+    console.error('[Make Officer Error]', err);
+    return res.status(500).json({ message: 'Failed to promote member to Officer' });
+  }
+});
+
 // PATCH /api/admin/members/:id/deactivate
 router.patch('/members/:id/deactivate', async (req, res) => {
   try {
@@ -302,7 +385,29 @@ router.get('/accounts', requireRoles('SUPER_ADMIN'), async (_req, res) => {
       .order('full_name', { ascending: true });
 
     if (error) throw new Error(error.message);
-    return res.json({ admins: (data || []).map(mapAdminRow) });
+
+    const linkedCodes = (data || [])
+      .map((a) => a.linked_control_number)
+      .filter(Boolean);
+
+    let memberNames = {};
+    if (linkedCodes.length > 0) {
+      const { data: members } = await supabase
+        .from('members')
+        .select('control_number, full_name')
+        .in('control_number', linkedCodes);
+      for (const m of members || []) {
+        memberNames[m.control_number] = m.full_name;
+      }
+    }
+
+    return res.json({
+      admins: (data || []).map((row) => ({
+        ...mapAdminRow(row),
+        fullName:
+          (row.linked_control_number && memberNames[row.linked_control_number]) || row.full_name,
+      })),
+    });
   } catch {
     return res.status(500).json({ message: 'Failed to load admin accounts' });
   }
@@ -359,8 +464,11 @@ router.patch('/accounts/:id', requireRoles('SUPER_ADMIN'), async (req, res) => {
   try {
     const supabase = getSupabase();
     const updates = { updated_at: new Date().toISOString() };
+    if (req.body.fullName !== undefined) updates.full_name = req.body.fullName;
     if (req.body.role !== undefined) updates.role = req.body.role;
     if (req.body.title !== undefined) updates.title = req.body.title;
+    if (req.body.linkedControlNumber !== undefined)
+      updates.linked_control_number = req.body.linkedControlNumber;
     if (req.body.isActive !== undefined) updates.is_active = Boolean(req.body.isActive);
 
     const { data: admin, error } = await supabase
@@ -377,6 +485,32 @@ router.patch('/accounts/:id', requireRoles('SUPER_ADMIN'), async (req, res) => {
     return res.json({ message: 'Admin account updated', admin: mapAdminRow(admin) });
   } catch {
     return res.status(500).json({ message: 'Failed to update admin account' });
+  }
+});
+
+// DELETE /api/admin/accounts/:id - Remove Officer/Admin role (member record remains intact)
+router.delete('/accounts/:id', requireRoles('SUPER_ADMIN'), async (req, res) => {
+  try {
+    if (req.params.id === req.user.id) {
+      return res.status(400).json({ message: 'You cannot remove your own active Super Admin account' });
+    }
+    const supabase = getSupabase();
+    const { data: deleted, error } = await supabase
+      .from('admins')
+      .delete()
+      .eq('id', req.params.id)
+      .select('full_name')
+      .maybeSingle();
+
+    if (error) throw new Error(error.message);
+    if (!deleted) {
+      return res.status(404).json({ message: 'Admin account not found' });
+    }
+    return res.json({
+      message: `${deleted.full_name} removed from Officer/Admin role (now a regular Member).`,
+    });
+  } catch {
+    return res.status(500).json({ message: 'Failed to remove admin/officer account' });
   }
 });
 

@@ -1,4 +1,5 @@
 import express from 'express';
+import jwt from 'jsonwebtoken';
 import { body } from 'express-validator';
 import { getSupabase } from '../config/supabase.js';
 import { requireAuth, requireRoles } from '../middleware/auth.js';
@@ -7,11 +8,55 @@ import { mapEventRow } from '../utils/mappers.js';
 
 const router = express.Router();
 
+async function resolveMemberIdForUser(supabase, user) {
+  if (!user) return null;
+  if (user.userType === 'MEMBER') return { id: user.id, controlNumber: user.controlNumber };
+  if (user.linkedControlNumber) {
+    const { data } = await supabase
+      .from('members')
+      .select('id, control_number')
+      .eq('control_number', user.linkedControlNumber)
+      .maybeSingle();
+    if (data) return { id: data.id, controlNumber: data.control_number };
+  }
+  return null;
+}
+
 // GET /api/events
 router.get('/', async (req, res) => {
   try {
     const supabase = getSupabase();
     const { status = '' } = req.query;
+
+    let currentMemberId = null;
+    const authHeader = req.headers.authorization || '';
+    if (authHeader.startsWith('Bearer ')) {
+      try {
+        const decoded = jwt.verify(
+          authHeader.slice(7).trim(),
+          process.env.JWT_SECRET || 'wigo_society_dev_secret'
+        );
+        if (decoded.userType === 'MEMBER') {
+          currentMemberId = decoded.id;
+        } else if (decoded.userType === 'ADMIN') {
+          const { data: adm } = await supabase
+            .from('admins')
+            .select('linked_control_number')
+            .eq('id', decoded.id)
+            .maybeSingle();
+          if (adm?.linked_control_number) {
+            const { data: mem } = await supabase
+              .from('members')
+              .select('id')
+              .eq('control_number', adm.linked_control_number)
+              .maybeSingle();
+            currentMemberId = mem?.id || null;
+          }
+        }
+      } catch {
+        // Ignore optional invalid token on public events listing
+      }
+    }
 
     let query = supabase.from('events').select('*').order('event_date', { ascending: true });
     if (status && status !== 'ALL') {
@@ -21,9 +66,66 @@ router.get('/', async (req, res) => {
     const { data, error } = await query;
     if (error) throw new Error(error.message);
 
-    return res.json({ events: (data || []).map(mapEventRow) });
+    // Load RSVP counts gracefully (in case event_rsvps table isn't created yet)
+    let rsvpCounts = {};
+    let userGoingSet = new Set();
+    const { data: rsvps, error: rsvpErr } = await supabase
+      .from('event_rsvps')
+      .select('event_id, member_id');
+    if (!rsvpErr && rsvps) {
+      for (const r of rsvps) {
+        rsvpCounts[r.event_id] = (rsvpCounts[r.event_id] || 0) + 1;
+        if (currentMemberId && r.member_id === currentMemberId) {
+          userGoingSet.add(r.event_id);
+        }
+      }
+    }
+
+    return res.json({
+      events: (data || []).map((row) => ({
+        ...mapEventRow(row),
+        rsvpCount: rsvpCounts[row.id] || 0,
+        userGoing: userGoingSet.has(row.id),
+      })),
+    });
   } catch {
     return res.status(500).json({ message: 'Failed to load events' });
+  }
+});
+
+// POST /api/events/:id/rsvp - Toggle "I'm Going" RSVP for logged-in member/officer
+router.post('/:id/rsvp', requireAuth, async (req, res) => {
+  try {
+    const supabase = getSupabase();
+    const resolved = await resolveMemberIdForUser(supabase, req.user);
+    if (!resolved) {
+      return res.status(400).json({ message: 'Your account is not linked to a member Control Number' });
+    }
+
+    const { data: existing, error: lookupErr } = await supabase
+      .from('event_rsvps')
+      .select('id')
+      .eq('event_id', req.params.id)
+      .eq('member_id', resolved.id)
+      .maybeSingle();
+
+    if (lookupErr) {
+      return res.status(500).json({ message: 'RSVP table not ready. Please run event_rsvps SQL in Supabase.' });
+    }
+
+    if (existing) {
+      await supabase.from('event_rsvps').delete().eq('id', existing.id);
+      return res.json({ going: false, message: 'RSVP cancelled' });
+    }
+
+    await supabase.from('event_rsvps').insert({
+      event_id: req.params.id,
+      member_id: resolved.id,
+      control_number: resolved.controlNumber,
+    });
+    return res.json({ going: true, message: 'You are marked as Going!' });
+  } catch {
+    return res.status(500).json({ message: 'Failed to update RSVP' });
   }
 });
 

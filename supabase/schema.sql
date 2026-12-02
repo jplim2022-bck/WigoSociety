@@ -170,3 +170,18 @@ create table if not exists public.partners (
 
 -- 9. Member Vehicle Photo Column
 alter table public.members add column if not exists vehicle_image text not null default '';
+
+-- 10. Optional OG Tag on Members
+alter table public.members add column if not exists is_og boolean not null default false;
+
+-- 11. Event RSVPs Table ("I'm Going" headcount)
+create table if not exists public.event_rsvps (
+  id uuid primary key default gen_random_uuid(),
+  event_id uuid not null references public.events(id) on delete cascade,
+  member_id uuid not null references public.members(id) on delete cascade,
+  control_number text not null,
+  created_at timestamptz not null default now(),
+  unique (event_id, member_id)
+);
+
+create index if not exists idx_rsvps_event on public.event_rsvps (event_id);

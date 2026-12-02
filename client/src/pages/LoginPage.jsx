@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { LogIn, Shield, UserCheck } from 'lucide-react';
+import { LogIn, Mail, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
+import { apiRequest } from '../lib/api.js';
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -13,6 +14,29 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [forgotOpen, setForgotOpen] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [forgotMsg, setForgotMsg] = useState('');
+  const [forgotErr, setForgotErr] = useState('');
+  const [sendingReset, setSendingReset] = useState(false);
+
+  const handleForgotSubmit = async (e) => {
+    e.preventDefault();
+    setForgotMsg('');
+    setForgotErr('');
+    setSendingReset(true);
+    try {
+      const res = await apiRequest('/api/auth/forgot-password', {
+        method: 'POST',
+        body: { email: forgotEmail },
+      });
+      setForgotMsg(res.message);
+    } catch (err) {
+      setForgotErr(err.message || 'Failed to send reset link');
+    } finally {
+      setSendingReset(false);
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -26,12 +50,6 @@ export default function LoginPage() {
     } finally {
       setSubmitting(false);
     }
-  };
-
-  const fillDemo = (demoEmail, demoPass) => {
-    setEmail(demoEmail);
-    setPassword(demoPass);
-    setError('');
   };
 
   return (
@@ -69,9 +87,23 @@ export default function LoginPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold tracking-wide text-slate-300 uppercase">
-              Password
-            </label>
+            <div className="flex items-center justify-between">
+              <label className="block text-xs font-semibold tracking-wide text-slate-300 uppercase">
+                Password
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  setForgotEmail(email);
+                  setForgotMsg('');
+                  setForgotErr('');
+                  setForgotOpen(true);
+                }}
+                className="text-xs font-semibold text-blue-400 hover:text-blue-300 cursor-pointer"
+              >
+                Forgot password?
+              </button>
+            </div>
             <input
               type="password"
               required
@@ -91,48 +123,6 @@ export default function LoginPage() {
           </button>
         </form>
 
-        {/* Quick Demo Credentials */}
-        <div className="mt-6 border-t border-slate-800 pt-5">
-          <div className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
-            Quick Demo Accounts
-          </div>
-          <div className="mt-2.5 grid gap-2">
-            <button
-              type="button"
-              onClick={() => fillDemo('juan.delacruz@wigosociety.ph', 'WigoMember2026!')}
-              className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-left text-xs text-slate-300 hover:border-slate-600 cursor-pointer"
-            >
-              <span className="flex items-center gap-2">
-                <UserCheck className="h-3.5 w-3.5 text-emerald-400" />
-                Member (Juan Dela Cruz • WS-0001)
-              </span>
-              <span className="text-slate-400">Fill</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => fillDemo('officer@wigosociety.ph', 'WigoOfficer2026!')}
-              className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-left text-xs text-slate-300 hover:border-slate-600 cursor-pointer"
-            >
-              <span className="flex items-center gap-2">
-                <Shield className="h-3.5 w-3.5 text-amber-400" />
-                Safety Officer (Clarisse Mendoza)
-              </span>
-              <span className="text-slate-400">Fill</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => fillDemo('superadmin@wigosociety.ph', 'WigoAdmin2026!')}
-              className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-left text-xs text-slate-300 hover:border-slate-600 cursor-pointer"
-            >
-              <span className="flex items-center gap-2">
-                <Shield className="h-3.5 w-3.5 text-blue-400" />
-                Super Admin (Marco Villanueva)
-              </span>
-              <span className="text-slate-400">Fill</span>
-            </button>
-          </div>
-        </div>
-
         <p className="mt-6 text-center text-xs text-slate-400">
           New Toyota Wigo owner?{' '}
           <Link to="/register" className="font-semibold text-blue-400 hover:text-blue-300">
@@ -140,6 +130,64 @@ export default function LoginPage() {
           </Link>
         </p>
       </div>
+
+      {/* Forgot Password Modal */}
+      {forgotOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
+          <form
+            onSubmit={handleForgotSubmit}
+            className="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-6 shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <div className="flex items-center gap-2">
+                <Mail className="h-4 w-4 text-blue-400" />
+                <h3 className="font-display text-lg font-bold text-white">Forgot Password</h3>
+              </div>
+              <button type="button" onClick={() => setForgotOpen(false)}>
+                <X className="h-5 w-5 text-slate-400" />
+              </button>
+            </div>
+            <p className="mt-3 text-xs text-slate-400">
+              Enter your registered email address and we will send a password reset link to your
+              Gmail.
+            </p>
+            {forgotMsg && (
+              <div className="mt-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-emerald-300">
+                {forgotMsg}
+              </div>
+            )}
+            {forgotErr && (
+              <div className="mt-3 rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-300">
+                {forgotErr}
+              </div>
+            )}
+            <input
+              type="email"
+              required
+              value={forgotEmail}
+              onChange={(e) => setForgotEmail(e.target.value)}
+              placeholder="your.email@gmail.com"
+              className="mt-4 w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-400 focus:border-blue-500 focus:outline-none"
+            />
+            <div className="mt-5 flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setForgotOpen(false)}
+                className="rounded-xl border border-slate-700 px-4 py-2 text-xs font-semibold text-slate-300"
+              >
+                Close
+              </button>
+              <button
+                type="submit"
+                disabled={sendingReset}
+                className="rounded-xl bg-blue-600 px-5 py-2 text-xs font-semibold text-white hover:bg-blue-500 disabled:opacity-50 cursor-pointer"
+              >
+                {sendingReset ? 'Sending...' : 'Send Reset Link'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

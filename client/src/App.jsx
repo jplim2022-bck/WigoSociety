@@ -14,6 +14,7 @@ import EmergencyPage from './pages/EmergencyPage.jsx';
 import EventsPage from './pages/EventsPage.jsx';
 import AdminPage from './pages/AdminPage.jsx';
 import PartnersPage from './pages/PartnersPage.jsx';
+import ResetPasswordPage from './pages/ResetPasswordPage.jsx';
 
 export default function App() {
   return (
@@ -23,6 +24,7 @@ export default function App() {
           <Routes>
             <Route path="/" element={<LandingPage />} />
             <Route path="/login" element={<LoginPage />} />
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/register" element={<RegisterPage />} />
             <Route path="/verify" element={<VerifyPage />} />
             <Route path="/verify/:controlNumber" element={<VerifyPage />} />

@@ -33,7 +33,21 @@ router.get('/', requireAuth, async (req, res) => {
     if (error) throw new Error(error.message);
 
     const memberIds = (data || []).map((m) => m.id);
+    const controlNumbers = (data || []).map((m) => m.control_number).filter(Boolean);
     let attendanceByMember = {};
+    let roleByControl = {};
+
+    if (controlNumbers.length > 0) {
+      const { data: adminRows } = await supabase
+        .from('admins')
+        .select('linked_control_number, role, title')
+        .eq('is_active', true)
+        .in('linked_control_number', controlNumbers);
+      for (const a of adminRows || []) {
+        roleByControl[a.linked_control_number] = { role: a.role, title: a.title || '' };
+      }
+    }
+
     if (memberIds.length > 0) {
       const { data: attRows } = await supabase
         .from('event_attendance')
@@ -56,10 +70,19 @@ router.get('/', requireAuth, async (req, res) => {
     }
 
     return res.json({
-      members: (data || []).map((row) => ({
-        ...mapMemberRow(row, { includePrivate: false }),
-        attendedMeets: attendanceByMember[row.id] || [],
-      })),
+      members: (data || []).map((row) => {
+        const info = roleByControl[row.control_number];
+        const titleLower = (info?.title || '').toLowerCase();
+        const isVP = titleLower.includes('vice president');
+        const isPres = info?.role === 'SUPER_ADMIN' && titleLower.includes('president') && !isVP;
+        return {
+          ...mapMemberRow(row, { includePrivate: false }),
+          isOfficer: Boolean(row.is_og) || info?.role === 'OFFICER' || titleLower === 'og',
+          isPresident: isPres,
+          isVicePresident: Boolean(isVP),
+          attendedMeets: attendanceByMember[row.id] || [],
+        };
+      }),
     });
   } catch (err) {
     console.error('[Members List Error]', err);
