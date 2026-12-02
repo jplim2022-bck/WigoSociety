@@ -15,6 +15,7 @@ import EventsPage from './pages/EventsPage.jsx';
 import AdminPage from './pages/AdminPage.jsx';
 import PartnersPage from './pages/PartnersPage.jsx';
 import ResetPasswordPage from './pages/ResetPasswordPage.jsx';
+import SettingsPage from './pages/SettingsPage.jsx';
 
 export default function App() {
   return (
@@ -52,6 +53,14 @@ export default function App() {
               element={
                 <ProtectedRoute>
                   <DigitalIdPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/settings"
+              element={
+                <ProtectedRoute>
+                  <SettingsPage />
                 </ProtectedRoute>
               }
             />

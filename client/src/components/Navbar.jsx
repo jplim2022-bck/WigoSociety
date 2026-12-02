@@ -35,8 +35,9 @@ export default function Navbar() {
         { to: '/events', label: 'Events', icon: Calendar },
         { to: '/directory', label: 'Members', icon: Users },
         { to: '/partners', label: 'Sponsors', icon: Handshake },
+        { to: '/settings', label: 'Settings', icon: Settings },
         ...(isAdminOrOfficer
-          ? [{ to: '/admin', label: 'Admin Panel', icon: Settings }]
+          ? [{ to: '/admin', label: 'Admin Panel', icon: ShieldAlert }]
           : []),
       ]
     : [
