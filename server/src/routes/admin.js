@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs';
 import { body } from 'express-validator';
 import { getSupabase } from '../config/supabase.js';
 import { generateNextControlNumber } from '../utils/seed.js';
-import { generateMemberQrDataUrl } from '../utils/qr.js';
+import { generateMemberQrDataUrl, getClientBaseUrl } from '../utils/qr.js';
 import { requireAuth, requireRoles } from '../middleware/auth.js';
 import { handleValidationErrors } from '../middleware/validate.js';
 import { mapAdminRow, mapMemberRow } from '../utils/mappers.js';
@@ -104,7 +104,7 @@ router.post(
 
       const controlNumber = await generateNextControlNumber();
       const passwordHash = await bcrypt.hash(password || 'WigoMember2026!', 12);
-      const { qrDataUrl } = await generateMemberQrDataUrl(controlNumber);
+      const { qrDataUrl } = await generateMemberQrDataUrl(controlNumber, getClientBaseUrl(req));
 
       const { data: member, error: insertErr } = await supabase
         .from('members')
@@ -236,7 +236,10 @@ router.post('/members/:id/qr', async (req, res) => {
       return res.status(404).json({ message: 'Member not found' });
     }
 
-    const { verificationUrl, qrDataUrl } = await generateMemberQrDataUrl(member.control_number);
+    const { verificationUrl, qrDataUrl } = await generateMemberQrDataUrl(
+      member.control_number,
+      getClientBaseUrl(req)
+    );
     await supabase.from('members').update({ qr_data_url: qrDataUrl }).eq('id', member.id);
 
     return res.json({

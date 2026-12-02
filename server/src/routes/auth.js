@@ -6,7 +6,7 @@ import nodemailer from 'nodemailer';
 import { body } from 'express-validator';
 import { getSupabase } from '../config/supabase.js';
 import { generateNextControlNumber } from '../utils/seed.js';
-import { generateMemberQrDataUrl } from '../utils/qr.js';
+import { generateMemberQrDataUrl, getClientBaseUrl } from '../utils/qr.js';
 import { requireAuth, signToken } from '../middleware/auth.js';
 import { handleValidationErrors } from '../middleware/validate.js';
 import { mapMemberRow } from '../utils/mappers.js';
@@ -209,7 +209,7 @@ router.post(
 
       const controlNumber = await generateNextControlNumber();
       const passwordHash = await bcrypt.hash(password, 12);
-      const { qrDataUrl } = await generateMemberQrDataUrl(controlNumber);
+      const { qrDataUrl } = await generateMemberQrDataUrl(controlNumber, getClientBaseUrl(req));
 
       const { data: member, error: insertErr } = await supabase
         .from('members')
@@ -323,7 +323,7 @@ router.post(
         { expiresIn: '15m' }
       );
 
-      const clientUrl = (process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/+$/, '');
+      const clientUrl = getClientBaseUrl(req);
       const resetLink = `${clientUrl}/reset-password?token=${encodeURIComponent(resetToken)}`;
 
       if (process.env.SMTP_USER && process.env.SMTP_PASS) {

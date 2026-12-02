@@ -15,10 +15,32 @@ import partnerRoutes from './routes/partners.js';
 export function createApp() {
   const app = express();
 
+  const configuredOrigins = (process.env.CLIENT_URL || '')
+    .split(',')
+    .map((s) => s.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+
+  const allowedOrigins = new Set(
+    [
+      ...configuredOrigins,
+      process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : '',
+      process.env.VERCEL_BRANCH_URL ? `https://${process.env.VERCEL_BRANCH_URL}` : '',
+      process.env.VERCEL_PROJECT_PRODUCTION_URL
+        ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+        : '',
+      'http://localhost:5173',
+    ].filter(Boolean)
+  );
+
   app.use(helmet());
   app.use(
     cors({
-      origin: process.env.CLIENT_URL || 'http://localhost:5173',
+      origin(origin, callback) {
+        if (!origin) return callback(null, true);
+        const cleanOrigin = origin.replace(/\/+$/, '');
+        if (allowedOrigins.has(cleanOrigin)) return callback(null, true);
+        return callback(null, false);
+      },
       credentials: true,
     })
   );

@@ -3,7 +3,7 @@ import { body } from 'express-validator';
 import { getSupabase } from '../config/supabase.js';
 import { requireAuth, requireRoles } from '../middleware/auth.js';
 import { handleValidationErrors } from '../middleware/validate.js';
-import { generateMemberQrDataUrl } from '../utils/qr.js';
+import { generateMemberQrDataUrl, getClientBaseUrl } from '../utils/qr.js';
 import { mapEmergencyRow, mapMemberRow } from '../utils/mappers.js';
 
 const router = express.Router();
@@ -117,7 +117,10 @@ router.get('/me/card', requireAuth, async (req, res) => {
     }
 
     if (!member.qr_data_url) {
-      const { qrDataUrl } = await generateMemberQrDataUrl(member.control_number);
+      const { qrDataUrl } = await generateMemberQrDataUrl(
+        member.control_number,
+        getClientBaseUrl(req)
+      );
       await supabase.from('members').update({ qr_data_url: qrDataUrl }).eq('id', member.id);
       member.qr_data_url = qrDataUrl;
     }
