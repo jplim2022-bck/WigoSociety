@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Car, ShieldCheck, UserPlus, Clock, Camera } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
+import PasswordInput from '../components/PasswordInput.jsx';
 
 export default function RegisterPage() {
   const { register } = useAuth();
@@ -194,8 +195,7 @@ export default function RegisterPage() {
               </div>
               <div>
                 <label className="text-xs font-medium text-slate-300">Password (min 8 chars) *</label>
-                <input
-                  type="password"
+                <PasswordInput
                   required
                   minLength={8}
                   value={form.password}

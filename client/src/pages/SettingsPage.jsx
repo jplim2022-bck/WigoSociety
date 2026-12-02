@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Save, CheckCircle2, Camera, Car, KeyRound, Settings } from 'lucide-react';
 import { apiRequest } from '../lib/api.js';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
+import PasswordInput from '../components/PasswordInput.jsx';
 
 export default function SettingsPage() {
   const [member, setMember] = useState(null);
@@ -384,34 +385,34 @@ export default function SettingsPage() {
         <div className="mt-5 grid gap-4 sm:grid-cols-3">
           <div>
             <label className="text-xs font-medium text-slate-300">Current Password</label>
-            <input
-              type="password"
+            <PasswordInput
               required
               value={pwForm.currentPassword}
               onChange={(e) => setPwForm({ ...pwForm, currentPassword: e.target.value })}
-              className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-blue-500 focus:outline-none"
+              wrapperClassName="mt-1"
+              className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-blue-500 focus:outline-none"
             />
           </div>
           <div>
             <label className="text-xs font-medium text-slate-300">New Password (min 8 chars)</label>
-            <input
-              type="password"
+            <PasswordInput
               required
               minLength={8}
               value={pwForm.newPassword}
               onChange={(e) => setPwForm({ ...pwForm, newPassword: e.target.value })}
-              className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-blue-500 focus:outline-none"
+              wrapperClassName="mt-1"
+              className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-blue-500 focus:outline-none"
             />
           </div>
           <div>
             <label className="text-xs font-medium text-slate-300">Confirm New Password</label>
-            <input
-              type="password"
+            <PasswordInput
               required
               minLength={8}
               value={pwForm.confirmPassword}
               onChange={(e) => setPwForm({ ...pwForm, confirmPassword: e.target.value })}
-              className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-blue-500 focus:outline-none"
+              wrapperClassName="mt-1"
+              className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-blue-500 focus:outline-none"
             />
           </div>
         </div>

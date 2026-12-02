@@ -209,7 +209,12 @@ router.put(
       const { phone, homeAddress, profilePicture, vehicle, emergency } = req.body;
       const updates = { updated_at: new Date().toISOString() };
       if (phone !== undefined) updates.phone = phone;
-      if (homeAddress !== undefined) updates.home_address = homeAddress;
+      if (homeAddress !== undefined) {
+        updates.home_address = homeAddress;
+        if (!vehicle?.chapter) {
+          updates.vehicle_chapter = homeAddress;
+        }
+      }
       if (profilePicture !== undefined) updates.profile_picture = profilePicture;
       if (vehicle) {
         if (vehicle.variant) updates.vehicle_variant = vehicle.variant;

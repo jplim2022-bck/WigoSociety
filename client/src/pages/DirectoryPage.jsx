@@ -158,15 +158,15 @@ export default function DirectoryPage() {
                       <img
                         src={m.profilePicture}
                         alt={m.fullName}
-                        className="h-14 w-14 rounded-xl object-cover ring-1 ring-slate-700"
+                        className="h-12 w-12 shrink-0 rounded-xl object-cover ring-1 ring-slate-700 sm:h-14 sm:w-14"
                       />
                     ) : (
-                      <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-slate-800 font-display text-lg font-bold text-blue-400">
+                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-slate-800 font-display text-base font-bold text-blue-400 sm:h-14 sm:w-14 sm:text-lg">
                         {m.fullName?.charAt(0)}
                       </div>
                     )}
                     <div>
-                      <div className="font-display text-base font-bold text-white">
+                      <div className="font-display text-sm font-bold text-white sm:text-base">
                         {m.fullName}
                         {m.isPresident && <span className="text-amber-400"> - President</span>}
                         {m.isVicePresident && (
@@ -174,7 +174,7 @@ export default function DirectoryPage() {
                         )}
                         {m.isOfficer && <span className="text-blue-400"> - OG</span>}
                       </div>
-                      <div className="font-display text-sm font-bold text-blue-400">
+                      <div className="font-display text-xs font-bold text-blue-400 sm:text-sm">
                         {m.controlNumber}
                       </div>
                     </div>
@@ -439,7 +439,13 @@ export default function DirectoryPage() {
                   required
                   placeholder="Home Address"
                   value={editModal.homeAddress || ''}
-                  onChange={(e) => setEditModal({ ...editModal, homeAddress: e.target.value })}
+                  onChange={(e) =>
+                    setEditModal({
+                      ...editModal,
+                      homeAddress: e.target.value,
+                      vehicle: { ...editModal.vehicle, chapter: e.target.value },
+                    })
+                  }
                   className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white"
                 />
               </div>
@@ -522,10 +528,11 @@ export default function DirectoryPage() {
                 <input
                   type="text"
                   placeholder="Location (e.g. Cavite, Metro Manila)"
-                  value={editModal.vehicle?.chapter || ''}
+                  value={editModal.vehicle?.chapter ?? editModal.homeAddress ?? ''}
                   onChange={(e) =>
                     setEditModal({
                       ...editModal,
+                      homeAddress: e.target.value,
                       vehicle: { ...editModal.vehicle, chapter: e.target.value },
                     })
                   }

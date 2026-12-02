@@ -18,3 +18,4 @@ export function compressImage(file, maxWidth = 900) {
     reader.readAsDataURL(file);
   });
 }
+

@@ -20,6 +20,7 @@ import { compressImage } from '../lib/image.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import StatusBadge from '../components/StatusBadge.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
+import PasswordInput from '../components/PasswordInput.jsx';
 
 export default function AdminPage() {
   const { isSuperAdmin } = useAuth();
@@ -770,7 +771,13 @@ export default function AdminPage() {
                   required
                   placeholder="Home Address"
                   value={memberModal.homeAddress}
-                  onChange={(e) => setMemberModal({ ...memberModal, homeAddress: e.target.value })}
+                  onChange={(e) =>
+                    setMemberModal({
+                      ...memberModal,
+                      homeAddress: e.target.value,
+                      vehicle: { ...memberModal.vehicle, chapter: e.target.value },
+                    })
+                  }
                   className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white"
                 />
               </div>
@@ -853,10 +860,11 @@ export default function AdminPage() {
                 <input
                   type="text"
                   placeholder="Location (e.g. Cavite, Metro Manila)"
-                  value={memberModal.vehicle?.chapter || ''}
+                  value={memberModal.vehicle?.chapter ?? memberModal.homeAddress ?? ''}
                   onChange={(e) =>
                     setMemberModal({
                       ...memberModal,
+                      homeAddress: e.target.value,
                       vehicle: { ...memberModal.vehicle, chapter: e.target.value },
                     })
                   }
@@ -959,8 +967,7 @@ export default function AdminPage() {
                     onChange={(e) => setAdminModal({ ...adminModal, email: e.target.value })}
                     className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-white"
                   />
-                  <input
-                    type="password"
+                  <PasswordInput
                     required
                     minLength={8}
                     placeholder="Password (min 8 chars)"

@@ -17,7 +17,10 @@ const router = express.Router();
 router.post(
   '/login',
   [
-    body('email').isEmail().withMessage('Valid email address is required').normalizeEmail(),
+    body('email')
+      .isEmail()
+      .withMessage('Valid email address is required')
+      .normalizeEmail({ gmail_remove_dots: false }),
     body('password').notEmpty().withMessage('Password is required'),
     handleValidationErrors,
   ],
@@ -133,7 +136,10 @@ router.post(
   '/register',
   [
     body('fullName').trim().isLength({ min: 2, max: 120 }).withMessage('Full name is required'),
-    body('email').isEmail().withMessage('Valid email is required').normalizeEmail(),
+    body('email')
+      .isEmail()
+      .withMessage('Valid email is required')
+      .normalizeEmail({ gmail_remove_dots: false }),
     body('password')
       .isLength({ min: 8 })
       .withMessage('Password must be at least 8 characters long'),
@@ -301,7 +307,13 @@ router.get('/me', requireAuth, async (req, res) => {
 // POST /api/auth/forgot-password - Send password reset link to member/admin Gmail
 router.post(
   '/forgot-password',
-  [body('email').isEmail().withMessage('Valid email address is required').normalizeEmail(), handleValidationErrors],
+  [
+    body('email')
+      .isEmail()
+      .withMessage('Valid email address is required')
+      .normalizeEmail({ gmail_remove_dots: false }),
+    handleValidationErrors,
+  ],
   async (req, res) => {
     try {
       const supabase = getSupabase();

@@ -70,7 +70,10 @@ router.post(
   '/members',
   [
     body('fullName').trim().notEmpty().withMessage('Full name is required'),
-    body('email').isEmail().withMessage('Valid email is required').normalizeEmail(),
+    body('email')
+      .isEmail()
+      .withMessage('Valid email is required')
+      .normalizeEmail({ gmail_remove_dots: false }),
     body('phone').trim().notEmpty().withMessage('Contact number is required'),
     body('homeAddress').trim().notEmpty().withMessage('Home address is required'),
     body('vehicle.variant').trim().notEmpty().withMessage('Vehicle variant is required'),
@@ -181,7 +184,12 @@ router.put('/members/:id', async (req, res) => {
     if (fullName !== undefined) updates.full_name = fullName;
     if (email !== undefined) updates.email = email.toLowerCase();
     if (phone !== undefined) updates.phone = phone;
-    if (homeAddress !== undefined) updates.home_address = homeAddress;
+    if (homeAddress !== undefined) {
+      updates.home_address = homeAddress;
+      if (!vehicle?.chapter || vehicle.chapter === existing.vehicle_chapter) {
+        updates.vehicle_chapter = homeAddress;
+      }
+    }
     if (profilePicture !== undefined) updates.profile_picture = profilePicture;
     if (status !== undefined) updates.status = status;
     if (stickerIssued !== undefined) updates.sticker_issued = Boolean(stickerIssued);
@@ -423,7 +431,10 @@ router.post(
   requireRoles('SUPER_ADMIN'),
   [
     body('fullName').trim().notEmpty().withMessage('Full name is required'),
-    body('email').isEmail().withMessage('Valid email is required').normalizeEmail(),
+    body('email')
+      .isEmail()
+      .withMessage('Valid email is required')
+      .normalizeEmail({ gmail_remove_dots: false }),
     body('password').isLength({ min: 8 }).withMessage('Password must be at least 8 characters'),
     body('role').isIn(['SUPER_ADMIN', 'OFFICER']).withMessage('Role must be SUPER_ADMIN or OFFICER'),
     handleValidationErrors,
